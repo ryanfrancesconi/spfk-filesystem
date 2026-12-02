@@ -16,6 +16,9 @@ Finder tags and extended attributes, and Finder-style file commands.
 - Detect a file whose content does not match its extension (`ContainerSignature`)
 - Report why a file refuses a write (`FileLockState`)
 - Rename, duplicate, move to trash and restore (`FileCommands`)
+- Keep a Live Photo's movie with its still when either is moved, duplicated or trashed
+- Keep a copy of a file as it was before its first rendered save, linked to the file by an
+  extended attribute (`OriginalsStore`)
 - Finder tags, volume and modification observation, and the file commands are macOS only
 
 ## Notes
