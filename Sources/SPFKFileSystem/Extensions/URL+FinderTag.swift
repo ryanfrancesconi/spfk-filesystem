@@ -144,6 +144,9 @@
         ///
         /// If `tagNames` is empty, all tags are removed via ``removeAllTags()``. Throws without
         /// writing when the file's current tag attribute will not decode.
+        ///
+        /// The legacy label is set to the first color written, or cleared, since ``finderTags``
+        /// reads it back as a color of its own.
         /// - Parameter tagNames: Raw tag strings in the format stored by the
         ///   xattr (e.g., `"Red\n6"` for colors, or plain text for custom tags).
         public func set(tagNames: [String]) throws {
@@ -160,6 +163,8 @@
                 name: Self.userTagsKey,
                 value: data
             )
+
+            try setLegacyLabel(tagNames.lazy.compactMap { TagColor(label: $0) }.first)
         }
 
         /// Replaces this file's Finder tags from a ``FinderTagGroup``.
@@ -208,6 +213,19 @@
             var url = self
             var resourceValues = URLResourceValues()
             resourceValues.labelNumber = 0
+            try url.setResourceValues(resourceValues)
+        }
+
+        /// Sets the legacy Finder label to `tagColor`, or to none, when it differs.
+        func setLegacyLabel(_ tagColor: TagColor?) throws {
+            var url = self
+            url.removeAllCachedResourceValues()
+
+            let labelNumber = tagColor?.rawValue ?? 0
+            guard try url.resourceValues(forKeys: [.labelNumberKey]).labelNumber != labelNumber else { return }
+
+            var resourceValues = URLResourceValues()
+            resourceValues.labelNumber = labelNumber
             try url.setResourceValues(resourceValues)
         }
     }

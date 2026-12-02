@@ -41,6 +41,30 @@ import SPFKBase
             #expect(url.tagColors == [])
         }
 
+        @Test func writingTextTagsClearsLegacyLabel() async throws {
+            deleteBinOnExit = true
+            let url = try createFolder(named: #function)
+
+            try url.set(tagNames: ["FFA14FFF"])
+            try setLabelNumber(TagColor.green.rawValue, on: url)
+            #expect(url.tagColors == [.green])
+
+            try url.set(tagNames: ["FFA14FFF"])
+            #expect(url.tagColors == [])
+            #expect(url.tagNames == ["FFA14FFF"])
+        }
+
+        @Test func writingColorsReplacesLegacyLabel() async throws {
+            deleteBinOnExit = true
+            let url = try createFolder(named: #function)
+
+            try url.set(tagNames: ["FFA14FFF"])
+            try setLabelNumber(TagColor.green.rawValue, on: url)
+
+            try url.set(tagColors: [.red])
+            #expect(url.tagColors == [.red])
+        }
+
         @Test func tagColorsOnArray() async throws {
             deleteBinOnExit = true
             let url = try createFolder(named: #function)
@@ -79,6 +103,15 @@ import SPFKBase
             #expect(url.tagNames == [])
 
             return url
+        }
+
+        /// Sets the FinderInfo label alone, leaving the tags attribute as it was, as older Finder versions did.
+        func setLabelNumber(_ labelNumber: Int, on url: URL) throws {
+            var url = url
+            var resourceValues = URLResourceValues()
+            resourceValues.labelNumber = labelNumber
+            try url.setResourceValues(resourceValues)
+            url.removeAllCachedResourceValues()
         }
     }
 #endif
