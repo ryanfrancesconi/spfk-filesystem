@@ -130,6 +130,21 @@
             #expect(group.hexColorTag?.stringValue == "FF2160FF")
         }
 
+        /// Re-setting the colors a group already holds must leave it equal, or an unchanged file reads as edited.
+        @Test func reapplyingTheSameColorsLeavesTheGroupEqual() throws {
+            let hex = try #require(HexColor(string: "FFA14FFF"))
+            let original = FinderTagGroup(tags: [
+                FinderTagDescription(tagColor: .green),
+                FinderTagDescription(label: hex.stringValue),
+            ])
+
+            var group = original
+            group.update(colors: [FinderTagDescription(tagColor: .green)])
+            group.updateCustom(hexColor: hex)
+
+            #expect(group == original)
+        }
+
         @Test func setHexColorTagClearsOnlyHexNotCustomText() {
             var group = FinderTagGroup(tags: [
                 FinderTagDescription(label: "MyCustomTag"),

@@ -33,8 +33,8 @@
 
         /// Set or remove the custom hex color text tag.
         ///
-        /// Removes any existing hex-color text tags first, then appends
-        /// a new one if `hexColor` is non-nil.
+        /// Removes any existing hex-color text tags first, then adds
+        /// a new one if `hexColor` is non-nil, keeping the group sorted.
         public mutating func updateCustom(hexColor: HexColor?) {
             // Remove existing hex color text tags
             tags.removeAll { $0.tagColor == .none && HexColor(string: $0.label) != nil }
@@ -42,6 +42,7 @@
             // Add new one if provided
             if let hexColor {
                 tags.append(FinderTagDescription(label: hexColor.stringValue))
+                tags.sort()
             }
         }
 
