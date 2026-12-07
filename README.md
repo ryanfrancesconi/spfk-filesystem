@@ -21,6 +21,15 @@ Finder tags and extended attributes, and Finder-style file commands.
   extended attribute (`OriginalsStore`)
 - Finder tags, volume and modification observation, and the file commands are macOS only
 
+## Concurrency
+
+Swift 6 language mode with strict concurrency checking. The directory and file-modification
+observers are actors whose delegates are `Sendable` with `async` methods, so events arrive off the
+main actor; `VolumeObserver` is `@MainActor`. `FileCommands` is `@MainActor` because `NSWorkspace`
+delivers duplicate and trash completions on the calling queue. Its plan-based move and copy are
+synchronous and nonisolated, for a background task: they check cancellation between groups and,
+when rolling back, undo what had finished.
+
 ## Notes
 
 - Writing an extended attribute, including a Finder tag, changes a file's attribute modification
