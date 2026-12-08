@@ -10,6 +10,7 @@ Finder tags and extended attributes, and Finder-style file commands.
 ## Features
 
 - Enumerate and observe directory trees
+- Shard a cache of many files across subdirectories by key prefix (`ShardedDirectory`)
 - Observe volumes mounting and unmounting
 - Tell a content change from an attribute-only change (`FileModificationState`)
 - Read and write Finder tags and extended attributes
