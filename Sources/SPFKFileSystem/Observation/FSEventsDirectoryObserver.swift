@@ -167,8 +167,8 @@
         }
 
         /// Context object bridging the C callback to the Swift actor. Owned by the stream.
-        private final class CallbackContext: @unchecked Sendable {
-            weak var observer: FSEventsDirectoryObserver?
+        private final class CallbackContext: Sendable {
+            weak let observer: FSEventsDirectoryObserver?
 
             init(_ observer: FSEventsDirectoryObserver) {
                 self.observer = observer

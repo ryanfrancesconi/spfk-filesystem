@@ -249,8 +249,8 @@
         }
 
         /// Context object bridging the C callback to the Swift actor. Owned by the stream.
-        private final class CallbackContext: @unchecked Sendable {
-            weak var observer: FileModificationObserver?
+        private final class CallbackContext: Sendable {
+            weak let observer: FileModificationObserver?
 
             init(_ observer: FileModificationObserver) {
                 self.observer = observer
