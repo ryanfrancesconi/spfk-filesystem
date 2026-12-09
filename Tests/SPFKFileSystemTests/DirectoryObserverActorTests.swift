@@ -5,7 +5,7 @@ import SPFKTesting
 import Testing
 
 @Suite
-final class DirectoryObserverActorTests: BinTestCase, @unchecked Sendable {
+final class DirectoryObserverActorTests: BinTestCase {
     @Test func invalidURLThrows() async throws {
         let fileURL = bin.appendingPathComponent("not_a_directory.txt")
         FileManager.default.createFile(atPath: fileURL.path, contents: nil)
