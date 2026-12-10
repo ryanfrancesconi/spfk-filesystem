@@ -7,7 +7,8 @@
     @testable import SPFKFileSystem
     import Testing
 
-    /// How batches reach the delegate while an earlier one is still being answered.
+    /// How batches reach the delegate while an earlier one is still being answered, and what a
+    /// re-seed does to a state the observer has already moved past.
     ///
     /// Events are fed to `handleFSEvents` directly: the stream ignores this process's own writes.
     @Suite(.serialized, .tags(.file))
@@ -135,6 +136,34 @@
             await observer.stop()
 
             #expect(delegate.state.withLock(\.cancelledAtFinish) == [true])
+        }
+
+        /// The table still holds the dates from before a change the observer has already reported.
+        @Test func reseedingKeepsAStateTheObserverHasMovedPast() async throws {
+            defer { try? FileManager.default.removeItem(at: root) }
+
+            let a = try makeFile("a")
+            let observer = FileModificationObserver(trackedFiles: [a: Self.stale], delegate: HoldingDelegate())
+
+            _ = await observer.modifications(in: [a.deletingLastPathComponent()])
+            let seen = FileModificationState(url: a)
+
+            await observer.updateTrackedFiles([a: Self.stale])
+
+            #expect(await observer.trackedState(for: a) == seen)
+        }
+
+        /// The app's own write, which the observer never saw.
+        @Test func reseedingTakesANewerStateFromTheTable() async throws {
+            defer { try? FileManager.default.removeItem(at: root) }
+
+            let a = try makeFile("a")
+            let observer = FileModificationObserver(trackedFiles: [a: FileModificationState(url: a)], delegate: HoldingDelegate())
+            let written = FileModificationState(contentModificationDate: .distantFuture, attributeModificationDate: .distantFuture)
+
+            await observer.updateTrackedFiles([a: written])
+
+            #expect(await observer.trackedState(for: a) == written)
         }
     }
 #endif

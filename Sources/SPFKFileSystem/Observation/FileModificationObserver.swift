@@ -222,11 +222,17 @@
 
         /// Updates the set of tracked files. Restarts the stream if the set of monitored
         /// directories changes.
+        ///
+        /// A file already tracked keeps the later of each date: the caller's can predate a change
+        /// already reported, and moving back to them reports it again.
         /// - Parameter newFiles: The new mapping of file URLs to modification state.
         public func updateTrackedFiles(_ newFiles: [URL: FileModificationState]) {
             let oldDirs = Set(directoryIndex.keys)
 
-            modificationStates = newFiles
+            modificationStates = newFiles.reduce(into: [:]) { states, entry in
+                states[entry.key] = modificationStates[entry.key]?.latest(with: entry.value) ?? entry.value
+            }
+
             directoryIndex = Self.buildDirectoryIndex(from: Set(newFiles.keys))
             let newDirs = Set(directoryIndex.keys)
 

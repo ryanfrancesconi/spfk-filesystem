@@ -115,6 +115,20 @@
             return nil
         }
 
+        /// Each date the later of the two, so a baseline never moves back.
+        func latest(with other: FileModificationState) -> FileModificationState {
+            FileModificationState(
+                contentModificationDate: Self.later(contentModificationDate, other.contentModificationDate),
+                attributeModificationDate: Self.later(attributeModificationDate, other.attributeModificationDate)
+            )
+        }
+
+        private static func later(_ lhs: Date?, _ rhs: Date?) -> Date? {
+            guard let lhs, let rhs else { return lhs ?? rhs }
+
+            return max(lhs, rhs)
+        }
+
         /// Whether `later` is after `earlier`. Unknown dates cannot be compared, and report no
         /// movement rather than guessing at one.
         private static func advanced(from earlier: Date?, to later: Date?) -> Bool {
