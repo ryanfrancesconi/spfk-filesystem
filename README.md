@@ -12,7 +12,7 @@ and volumes, Finder tags and extended attributes, and Finder-style file commands
 - Enumerate directory trees
 - Observe known files for outside changes (`FileModificationObserver`)
 - Shard a cache of many files across subdirectories by key prefix (`ShardedDirectory`)
-- Observe volumes mounting and unmounting
+- Observe volumes mounting, unmounting and being renamed
 - Tell a content change from an attribute-only change (`FileModificationState`)
 - Read and write Finder tags and extended attributes
 - Detect a file whose content does not match its extension (`ContainerSignature`)

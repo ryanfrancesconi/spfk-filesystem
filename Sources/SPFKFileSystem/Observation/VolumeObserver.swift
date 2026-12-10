@@ -8,9 +8,12 @@
     public protocol VolumeObserverDelegate: AnyObject, Sendable {
         func volumeObserver(didMount volumeURL: URL) async
         func volumeObserver(didUnmount volumeURL: URL) async
+
+        /// A volume renamed in place: still mounted, now at `volumeURL` rather than `oldVolumeURL`.
+        func volumeObserver(didRename volumeURL: URL, from oldVolumeURL: URL) async
     }
 
-    /// Observes volume mount and unmount events via NSWorkspace notifications.
+    /// Observes volume mount, unmount and rename events via NSWorkspace notifications.
     ///
     /// Each volume's handler runs in a task of its own: a later event for the same volume cancels
     /// it, and an event for another volume leaves it to finish.
@@ -28,6 +31,7 @@
 
         private var mountToken: NSObjectProtocol?
         private var unmountToken: NSObjectProtocol?
+        private var renameToken: NSObjectProtocol?
 
         /// The `UUID` tells a finishing task whether a later event for its volume has replaced it.
         private var eventTasks: [URL: (id: UUID, task: Task<Void, Never>)] = [:]
@@ -36,7 +40,7 @@
             self.delegate = delegate
         }
 
-        /// Begins observing volume mount and unmount events. Idempotent.
+        /// Begins observing volume mount, unmount and rename events. Idempotent.
         public func start() {
             guard mountToken == nil else { return }
 
@@ -68,6 +72,22 @@
                 }
             }
 
+            // Keyed by the new mount path: a later event for the volume arrives under that one.
+            renameToken = nc.addObserver(
+                forName: NSWorkspace.didRenameVolumeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL,
+                      let oldVolumeURL = notification.userInfo?[NSWorkspace.oldVolumeURLUserInfoKey] as? URL
+                else { return }
+                Task { @MainActor [weak self] in
+                    self?.schedule(volumeURL, priority: .utility) { delegate in
+                        await delegate.volumeObserver(didRename: volumeURL, from: oldVolumeURL)
+                    }
+                }
+            }
+
             Log.debug("VolumeObserver started")
         }
 
@@ -77,8 +97,10 @@
             let nc = NSWorkspace.shared.notificationCenter
             if let token = mountToken { nc.removeObserver(token) }
             if let token = unmountToken { nc.removeObserver(token) }
+            if let token = renameToken { nc.removeObserver(token) }
             mountToken = nil
             unmountToken = nil
+            renameToken = nil
 
             let tasks = eventTasks.values.map(\.task)
             eventTasks.removeAll()

@@ -27,6 +27,7 @@ struct VolumeObserverEventTaskTests {
             var finished: [Finished] = []
             var reported: Set<URL> = []
             var unmounted: [URL] = []
+            var renamed: [(to: URL, from: URL)] = []
             var gate: CheckedContinuation<Void, Never>?
             var gateCancelled = false
         }
@@ -67,6 +68,10 @@ struct VolumeObserverEventTaskTests {
 
         func volumeObserver(didUnmount volumeURL: URL) async {
             state.withLock { $0.unmounted.append(volumeURL) }
+        }
+
+        func volumeObserver(didRename volumeURL: URL, from oldVolumeURL: URL) async {
+            state.withLock { $0.renamed.append((to: volumeURL, from: oldVolumeURL)) }
         }
 
         func release() {
@@ -174,5 +179,26 @@ struct VolumeObserverEventTaskTests {
         // Read as soon as `stop()` returns: it has waited for the handler.
         let finished = handler.state.withLock { $0.finished }
         #expect(finished == [.init(url: first, wasCancelled: true)])
+    }
+
+    // MARK: - Rename
+
+    @Test func aRenameReportsTheNewAndOldMountPaths() async throws {
+        let old = volume("Old")
+        let new = volume("New")
+        let handler = Handler(flagged: [], gated: old)
+
+        try await withObserver(handler) { _ in
+            NSWorkspace.shared.notificationCenter.post(
+                name: NSWorkspace.didRenameVolumeNotification,
+                object: nil,
+                userInfo: [NSWorkspace.volumeURLUserInfoKey: new, NSWorkspace.oldVolumeURLUserInfoKey: old]
+            )
+            try await waitFor { handler.state.withLock { !$0.renamed.isEmpty } }
+        }
+
+        let renamed = handler.state.withLock { $0.renamed }
+        #expect(renamed.map(\.to) == [new])
+        #expect(renamed.map(\.from) == [old])
     }
 }
