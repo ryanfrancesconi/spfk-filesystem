@@ -12,6 +12,9 @@
         ///   ``FileModificationKind/attributes`` by refreshing only what lives in the file's
         ///   attributes (Finder tags); a full re-read is only warranted for
         ///   ``FileModificationKind/content``.
+        ///
+        /// Batches arrive one at a time and in order; a later one waits for this call to return.
+        /// ``FileModificationObserver/stop()`` cancels the call in flight.
         func fileModificationObserver(didDetectModifications modifications: [URL: FileModificationKind]) async
     }
 
@@ -73,6 +76,9 @@
         /// classification -- an attribute write following a content write must not downgrade it.
         var pendingModifications: [URL: FileModificationKind] = [:]
         var coalescingTask: Task<Void, Error>?
+
+        /// The delegate call in flight. Only ``stop()`` cancels it.
+        var deliveryTask: Task<Void, Never>?
         let coalescingInterval: TimeInterval
 
         /// Incoming FSEvents are ignored while this is above zero.
@@ -161,19 +167,23 @@
 
         /// Stops observing and releases the `FSEventStream`.
         ///
-        /// Cancels any pending coalescing task and clears pending modifications. Safe to call
-        /// multiple times.
-        public func stop() {
-            guard let stream else { return }
-
-            Self.tearDown(stream)
-            self.stream = nil
+        /// Drops pending modifications, and cancels the delegate call in flight and waits for it to
+        /// return. Safe to call multiple times.
+        public func stop() async {
+            if let stream {
+                Self.tearDown(stream)
+                self.stream = nil
+                Log.debug("FileModificationObserver stopped")
+            }
 
             coalescingTask?.cancel()
             coalescingTask = nil
             pendingModifications.removeAll()
 
-            Log.debug("FileModificationObserver stopped")
+            if let deliveryTask {
+                deliveryTask.cancel()
+                await deliveryTask.value
+            }
         }
 
         /// Suppresses event processing. Call before the app writes to tracked files.
@@ -195,6 +205,11 @@
             suppressionCount > 0
         }
 
+        /// Whether the stream is running: false once stopped.
+        var isObserving: Bool {
+            stream != nil
+        }
+
         /// What the next event in `url`'s directory is compared against.
         func trackedState(for url: URL) -> FileModificationState? {
             modificationStates[url]
@@ -210,12 +225,16 @@
         /// - Parameter newFiles: The new mapping of file URLs to modification state.
         public func updateTrackedFiles(_ newFiles: [URL: FileModificationState]) {
             let oldDirs = Set(directoryIndex.keys)
+
             modificationStates = newFiles
             directoryIndex = Self.buildDirectoryIndex(from: Set(newFiles.keys))
             let newDirs = Set(directoryIndex.keys)
 
             if oldDirs != newDirs {
-                stop()
+                if let stream {
+                    Self.tearDown(stream)
+                    self.stream = nil
+                }
                 start()
             }
         }

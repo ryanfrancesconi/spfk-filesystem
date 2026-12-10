@@ -73,15 +73,23 @@
             coalescingTask?.cancel()
             coalescingTask = Task { [weak self] in
                 try await Task.sleep(seconds: self?.coalescingInterval ?? 0.5)
-                try Task.checkCancellation()
+                try await self?.deliverPending()
+            }
+        }
 
-                guard let self else { return }
+        /// Starts delivering what is pending once the delivery in flight has returned, so batches
+        /// reach the delegate one at a time and in order. A newer event cancels only this wait,
+        /// and its own flush takes over what is pending.
+        private func deliverPending() async throws {
+            await deliveryTask?.value
+            try Task.checkCancellation()
 
-                let modifications = await flushPending()
+            let modifications = flushPending()
 
-                guard !modifications.isEmpty else { return }
+            guard isObserving, modifications.isNotEmpty, let delegate else { return }
 
-                await delegate?.fileModificationObserver(didDetectModifications: modifications)
+            deliveryTask = Task {
+                await delegate.fileModificationObserver(didDetectModifications: modifications)
             }
         }
 

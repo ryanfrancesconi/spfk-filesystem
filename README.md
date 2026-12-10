@@ -26,9 +26,10 @@ Finder tags and extended attributes, and Finder-style file commands.
 
 Swift 6 language mode with strict concurrency checking. The directory and file-modification
 observers are actors whose delegates are `Sendable` with `async` methods, so events arrive off the
-main actor. `FileModificationObserver` calls its delegate from a task the next batch of events
-cancels, so a delegate method that awaits may find itself cancelled, and events that arrive while
-`suppress()` is held are discarded, not replayed when it ends. `VolumeObserver` is `@MainActor`.
+main actor. `FileModificationObserver` delivers batches one at a time and in order, each waiting for
+the previous delegate call to return; only `stop()` cancels a delegate call, and it waits for that
+call to return. Events that arrive while `suppress()` is held are discarded, not replayed when it
+ends. `VolumeObserver` is `@MainActor`.
 `FileCommands` is `@MainActor` because `NSWorkspace` delivers duplicate and trash completions on the
 calling queue. Its plan-based move and copy are synchronous and nonisolated, for a background task:
 they check cancellation between groups and, when rolling back, undo what had finished.
