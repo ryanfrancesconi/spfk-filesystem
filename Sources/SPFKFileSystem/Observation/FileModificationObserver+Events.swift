@@ -8,8 +8,10 @@
     // MARK: - Event Handling
 
     extension FileModificationObserver {
+        /// Ignores a callback handled after ``stop()``: caching its states there would hide the
+        /// change from the next ``start()``.
         func handleFSEvents(paths: [String], flags: [FSEventStreamEventFlags]) {
-            guard !isSuppressed else { return }
+            guard isObserving, !isSuppressed else { return }
 
             // Determine which monitored directories are affected
             var affectedDirs = Set<URL>()

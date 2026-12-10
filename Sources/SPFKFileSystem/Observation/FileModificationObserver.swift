@@ -265,8 +265,10 @@
     // MARK: - FSEvents Callback
 
     extension FileModificationObserver {
-        /// Stops and releases `stream`. Its context is released with it, so an event already in
-        /// flight finds no observer rather than freed memory.
+        /// Stops and releases `stream` from any thread, while a callback may be running on main.
+        /// FSEvents drops a delivery for a released stream; `FileModificationObserverTeardownTests`
+        /// stresses this under Address and Thread Sanitizer. A callback task already started
+        /// holds the observer, and ``handleFSEvents(paths:flags:)`` ignores it once stopped.
         nonisolated static func tearDown(_ stream: FSEventStreamRef) {
             FSEventStreamStop(stream)
             FSEventStreamInvalidate(stream)
