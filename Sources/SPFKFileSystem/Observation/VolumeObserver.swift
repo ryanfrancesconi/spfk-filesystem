@@ -12,14 +12,15 @@
 
     /// Observes volume mount and unmount events via NSWorkspace notifications.
     ///
-    /// Must be created and used on the main actor since NSWorkspace requires it.
+    /// Each volume's handler runs in a task of its own: a later event for the same volume cancels
+    /// it, and an event for another volume leaves it to finish.
     ///
     /// ## Usage
     /// ```swift
     /// let observer = VolumeObserver(delegate: self)
     /// observer.start()
     /// // ... events delivered via delegate methods ...
-    /// observer.stop()
+    /// await observer.stop()
     /// ```
     @MainActor
     public final class VolumeObserver {
@@ -27,7 +28,9 @@
 
         private var mountToken: NSObjectProtocol?
         private var unmountToken: NSObjectProtocol?
-        private var eventTask: Task<Void, Never>?
+
+        /// The `UUID` tells a finishing task whether a later event for its volume has replaced it.
+        private var eventTasks: [URL: (id: UUID, task: Task<Void, Never>)] = [:]
 
         public init(delegate: VolumeObserverDelegate) {
             self.delegate = delegate
@@ -46,10 +49,8 @@
             ) { [weak self] notification in
                 guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    self.eventTask?.cancel()
-                    self.eventTask = Task(priority: .utility) { [weak self] in
-                        await self?.delegate?.volumeObserver(didMount: volumeURL)
+                    self?.schedule(volumeURL, priority: .utility) { delegate in
+                        await delegate.volumeObserver(didMount: volumeURL)
                     }
                 }
             }
@@ -61,10 +62,8 @@
             ) { [weak self] notification in
                 guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    self.eventTask?.cancel()
-                    self.eventTask = Task(priority: .background) { [weak self] in
-                        await self?.delegate?.volumeObserver(didUnmount: volumeURL)
+                    self?.schedule(volumeURL, priority: .background) { delegate in
+                        await delegate.volumeObserver(didUnmount: volumeURL)
                     }
                 }
             }
@@ -72,16 +71,46 @@
             Log.debug("VolumeObserver started")
         }
 
-        /// Stops observing, cancels any in-flight event task, and releases notification tokens. Safe to call multiple times.
-        public func stop() {
-            eventTask?.cancel()
-            eventTask = nil
+        /// Stops observing, then cancels every in-flight event task and waits for each to return.
+        /// Safe to call multiple times.
+        public func stop() async {
             let nc = NSWorkspace.shared.notificationCenter
             if let token = mountToken { nc.removeObserver(token) }
             if let token = unmountToken { nc.removeObserver(token) }
             mountToken = nil
             unmountToken = nil
+
+            let tasks = eventTasks.values.map(\.task)
+            eventTasks.removeAll()
+            for task in tasks { task.cancel() }
+            for task in tasks { await task.value }
+
             Log.debug("VolumeObserver stopped")
+        }
+
+        private func schedule(
+            _ volumeURL: URL,
+            priority: TaskPriority,
+            _ event: @escaping @Sendable (VolumeObserverDelegate) async -> Void
+        ) {
+            // A notification already hopping to the main actor when `stop()` ran.
+            guard mountToken != nil else { return }
+
+            eventTasks[volumeURL]?.task.cancel()
+
+            let id = UUID()
+            let task = Task(priority: priority) { [weak self] in
+                if let delegate = self?.delegate {
+                    await event(delegate)
+                }
+                self?.eventTaskDidFinish(volumeURL, id: id)
+            }
+            eventTasks[volumeURL] = (id, task)
+        }
+
+        private func eventTaskDidFinish(_ volumeURL: URL, id: UUID) {
+            guard eventTasks[volumeURL]?.id == id else { return }
+            eventTasks[volumeURL] = nil
         }
     }
 #endif
