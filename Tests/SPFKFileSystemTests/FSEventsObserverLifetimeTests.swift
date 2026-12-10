@@ -13,10 +13,6 @@
             func fileModificationObserver(didDetectModifications _: [URL: FileModificationKind]) async {}
         }
 
-        private final class DirectoryDelegate: DirectoryEnumerationObserverDelegate {
-            func directoryUpdated(events _: Set<DirectoryEvent>) async throws {}
-        }
-
         private static func makeDirectory() throws -> URL {
             let url = FileManager.default.temporaryDirectory
                 .appendingPathComponent("fsevents-lifetime-\(UUID().uuidString)")
@@ -24,7 +20,7 @@
             return url
         }
 
-        /// Same size as the observers' callback context, so these land in the freed context's
+        /// Same size as the observer's callback context, so these land in the freed context's
         /// memory and a stream still reading it finds junk where its weak reference was.
         private final class Filler {
             let junk = Int(bitPattern: 0x0100_0000_0300_0010)
@@ -69,31 +65,6 @@
             for _ in 0 ..< 5 {
                 filler.append(Self.reuseFreedMemory())
                 try Self.touchExternally(file)
-                try await Task.sleep(for: .milliseconds(200))
-            }
-
-            withExtendedLifetime(filler) {}
-        }
-
-        @Test func aDirectoryObserverReleasedWithoutStoppingIgnoresLaterEvents() async throws {
-            let directory = try Self.makeDirectory()
-            defer { try? FileManager.default.removeItem(at: directory) }
-
-            let delegate = DirectoryDelegate()
-            weak var released: FSEventsDirectoryObserver?
-
-            do {
-                let observer = try FSEventsDirectoryObserver(url: directory, delegate: delegate, latency: 0.05)
-                await observer.start()
-                released = observer
-            }
-
-            #expect(released == nil)
-            var filler: [[Filler]] = []
-
-            for index in 0 ..< 5 {
-                filler.append(Self.reuseFreedMemory())
-                try Self.touchExternally(directory.appendingPathComponent("\(index).txt"))
                 try await Task.sleep(for: .milliseconds(200))
             }
 

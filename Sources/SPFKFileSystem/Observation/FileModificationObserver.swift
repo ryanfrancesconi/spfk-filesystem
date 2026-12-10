@@ -21,11 +21,6 @@
     /// Monitors a set of known file URLs for external modifications by watching their parent
     /// directories via a single `FSEventStream`.
     ///
-    /// Unlike ``FSEventsDirectoryObserver`` which monitors a single root recursively and detects
-    /// file additions/removals via snapshot diffing, `FileModificationObserver` monitors **multiple
-    /// unrelated directories** and detects **modifications** to specific known files by comparing
-    /// modification dates.
-    ///
     /// ## How It Works
     ///
     /// 1. On initialization, tracked file URLs are grouped by parent directory.

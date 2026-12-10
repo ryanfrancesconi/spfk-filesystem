@@ -4,12 +4,13 @@
 [![Swift](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fryanfrancesconi%2Fspfk-filesystem%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/ryanfrancesconi/spfk-filesystem)
 [![Platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fryanfrancesconi%2Fspfk-filesystem%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/ryanfrancesconi/spfk-filesystem)
 
-File system utilities for working with files in place: enumerating and observing directories,
-Finder tags and extended attributes, and Finder-style file commands.
+File system utilities for working with files in place: enumerating directories, observing files
+and volumes, Finder tags and extended attributes, and Finder-style file commands.
 
 ## Features
 
-- Enumerate and observe directory trees
+- Enumerate directory trees
+- Observe known files for outside changes (`FileModificationObserver`)
 - Shard a cache of many files across subdirectories by key prefix (`ShardedDirectory`)
 - Observe volumes mounting and unmounting
 - Tell a content change from an attribute-only change (`FileModificationState`)
@@ -24,12 +25,12 @@ Finder tags and extended attributes, and Finder-style file commands.
 
 ## Concurrency
 
-Swift 6 language mode with strict concurrency checking. The directory and file-modification
-observers are actors whose delegates are `Sendable` with `async` methods, so events arrive off the
-main actor. `FileModificationObserver` delivers batches one at a time and in order, each waiting for
-the previous delegate call to return; only `stop()` cancels a delegate call, and it waits for that
-call to return. Events that arrive while `suppress()` is held are discarded, not replayed when it
-ends. `VolumeObserver` is `@MainActor`.
+Swift 6 language mode with strict concurrency checking. `FileModificationObserver` is an actor
+whose delegate is `Sendable` with an `async` method, so events arrive off the main actor. It
+delivers batches one at a time and in order, each waiting for the previous delegate call to return;
+only `stop()` cancels a delegate call, and it waits for that call to return. Events that arrive
+while `suppress()` is held are discarded, not replayed when it ends. `VolumeObserver` is
+`@MainActor`.
 `FileCommands` is `@MainActor` because `NSWorkspace` delivers duplicate and trash completions on the
 calling queue. Its plan-based move and copy are synchronous and nonisolated, for a background task:
 they check cancellation between groups and, when rolling back, undo what had finished.
