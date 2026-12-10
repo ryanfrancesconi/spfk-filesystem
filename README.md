@@ -29,8 +29,7 @@ Swift 6 language mode with strict concurrency checking. `FileModificationObserve
 whose delegate is `Sendable` with an `async` method, so events arrive off the main actor. It
 delivers batches one at a time and in order, each waiting for the previous delegate call to return;
 only `stop()` cancels a delegate call, and it waits for that call to return. Events that arrive
-while `suppress()` is held are discarded, not replayed when it ends. `VolumeObserver` is
-`@MainActor`.
+while `suppress()` is held are discarded, not replayed when it ends. `VolumeObserver` is `@MainActor`.
 `FileCommands` is `@MainActor` because `NSWorkspace` delivers duplicate and trash completions on the
 calling queue. Its plan-based move and copy are synchronous and nonisolated, for a background task:
 they check cancellation between groups and, when rolling back, undo what had finished.
