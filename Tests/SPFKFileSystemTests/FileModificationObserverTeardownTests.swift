@@ -32,14 +32,40 @@
             return url.path.hasPrefix("/var/") ? URL(fileURLWithPath: "/private" + url.path) : url
         }
 
-        /// Starts a process rewriting `files` in a tight loop until it is terminated.
-        private static func startWriting(_ files: [URL]) throws -> Process {
+        /// Starts a process rewriting `files` in a tight loop until it is terminated. `exited` finishes
+        /// when the process does.
+        private static func startWriting(_ files: [URL]) throws -> (process: Process, exited: AsyncStream<Void>) {
+            let (exited, continuation) = AsyncStream<Void>.makeStream()
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             let paths = files.map { "'\($0.path)'" }.joined(separator: " ")
             process.arguments = ["-c", "while :; do touch \(paths); done"]
+            process.terminationHandler = { _ in continuation.finish() }
             try process.run()
-            return process
+            return (process, exited)
+        }
+
+        /// Terminates `process` and waits up to `timeout` for it to exit, then kills it.
+        ///
+        /// `waitUntilExit()` has no timeout and spins a run loop on a cooperative thread.
+        private static func stop(_ process: Process, exited: AsyncStream<Void>, timeout: Duration = .seconds(5)) async {
+            process.terminate()
+            let didExit = await withTaskGroup(of: Bool.self) { group in
+                group.addTask {
+                    for await _ in exited {}
+                    return !Task.isCancelled
+                }
+                group.addTask {
+                    try? await Task.sleep(for: timeout)
+                    return false
+                }
+                let first = await group.next() ?? false
+                group.cancelAll()
+                return first
+            }
+            if !didExit {
+                kill(process.processIdentifier, SIGKILL)
+            }
         }
 
         /// Streams torn down from the actor, and from `deinit`, while events keep arriving on main.
@@ -53,7 +79,7 @@
                 return url
             }
 
-            let writer = try Self.startWriting(files)
+            let (writer, writerExited) = try Self.startWriting(files)
             defer { writer.terminate() }
 
             let delegate = CountingDelegate()
@@ -79,8 +105,7 @@
                 }
             }
 
-            writer.terminate()
-            writer.waitUntilExit()
+            await Self.stop(writer, exited: writerExited)
             try await Task.sleep(for: .milliseconds(200))
 
             #expect(last == nil)
