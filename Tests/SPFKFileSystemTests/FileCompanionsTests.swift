@@ -16,32 +16,27 @@
         typealias Sandbox = FileCommandsTests.Sandbox
 
         /// Identifiers by file name, counting each read.
-        final class Identifiers: @unchecked Sendable {
-            private let lock = NSLock()
+        final class Identifiers: Sendable {
             private let table: [String: String]
-            private var _reads: [String] = []
+            private let readNames = Locked<[String]>([])
 
             init(_ table: [String: String]) {
                 self.table = table
             }
 
-            var reads: [String] {
-                lock.withLock { _reads }
-            }
+            var reads: [String] { readNames.value }
 
             var reading: LivePhotoIdentifierReading {
                 LivePhotoIdentifierReading(still: { self.read($0) }, movie: { self.read($0) })
             }
 
             func record(_ url: URL) {
-                lock.withLock { _reads.append(url.lastPathComponent) }
+                readNames.append(url.lastPathComponent)
             }
 
             private func read(_ url: URL) -> String? {
-                lock.withLock {
-                    _reads.append(url.lastPathComponent)
-                    return table[url.lastPathComponent]
-                }
+                readNames.append(url.lastPathComponent)
+                return table[url.lastPathComponent]
             }
         }
 

@@ -155,14 +155,13 @@
             #expect(reports.values.allSatisfy { $0.total == 250 })
         }
 
-        final class Reports: @unchecked Sendable {
-            private let lock = NSLock()
-            private var stored: [(finished: Int, total: Int)] = []
+        final class Reports: Sendable {
+            private let stored = Locked<[(finished: Int, total: Int)]>([])
 
-            var values: [(finished: Int, total: Int)] { lock.withLock { stored } }
+            var values: [(finished: Int, total: Int)] { stored.value }
 
             func append(_ finished: Int, _ total: Int) {
-                lock.withLock { stored.append((finished, total)) }
+                stored.append((finished, total))
             }
         }
     }
