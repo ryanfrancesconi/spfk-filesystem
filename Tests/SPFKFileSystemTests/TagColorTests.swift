@@ -3,6 +3,7 @@
     import Foundation
 import SPFKBase
     @testable import SPFKFileSystem
+    import SPFKBaseTesting
     import SPFKTesting
     import Testing
 

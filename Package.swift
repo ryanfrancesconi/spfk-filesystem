@@ -34,6 +34,7 @@ let package = Package(
             dependencies: [
                 .targetItem(name: "SPFKFileSystem", condition: nil),
                 .product(name: "SPFKTesting", package: "spfk-testing"),
+                .product(name: "SPFKBaseTesting", package: "spfk-base"),
             ]
         ),
     ]

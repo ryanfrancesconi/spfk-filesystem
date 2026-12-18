@@ -1,4 +1,5 @@
 import Foundation
+import SPFKBaseTesting
 import os
 import SPFKBase
 import SPFKFileSystem
