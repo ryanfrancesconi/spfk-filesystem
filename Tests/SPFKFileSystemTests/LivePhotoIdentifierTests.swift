@@ -29,21 +29,21 @@
         }
 
         @Test(arguments: [UTType.jpeg, .heic])
-        func aStillReadsTheIdentifierItWasWrittenWith(type: UTType) throws {
+        func aStillReadsTheIdentifierItWasWrittenWith(type: UTType) async throws {
             let dir = try Sandbox()
             defer { dir.remove() }
 
             let identifier = UUID().uuidString
-            let still = try LivePhotoFixtures.still(type, identifier: identifier, in: dir.url)
+            let still = try await LivePhotoFixtures.still(type, identifier: identifier, in: dir.url)
 
             #expect(LivePhotoIdentifier.still(at: still) == identifier)
         }
 
-        @Test func aStillWithoutTheTagHasNone() throws {
+        @Test func aStillWithoutTheTagHasNone() async throws {
             let dir = try Sandbox()
             defer { dir.remove() }
 
-            let still = try LivePhotoFixtures.still(.jpeg, identifier: nil, in: dir.url)
+            let still = try await LivePhotoFixtures.still(.jpeg, identifier: nil, in: dir.url)
 
             #expect(LivePhotoIdentifier.still(at: still) == nil)
         }
@@ -65,7 +65,12 @@
 
     /// A Live Photo's still and movie, written with the identifier they share.
     enum LivePhotoFixtures {
-        static func still(_ type: UTType, identifier: String?, named name: String = "IMG_1234", in folder: URL) throws -> URL {
+        /// A HEIC encode can block its thread, so the encode runs in a `BlockingCallLimiter` slot.
+        static func still(_ type: UTType, identifier: String?, named name: String = "IMG_1234", in folder: URL) async throws -> URL {
+            try await BlockingCallLimiter.shared.run { try makeStill(type, identifier: identifier, named: name, in: folder) }
+        }
+
+        private static func makeStill(_ type: UTType, identifier: String?, named name: String, in folder: URL) throws -> URL {
             let url = folder.appendingPathComponent(name).appendingPathExtension(type.preferredFilenameExtension ?? "jpg")
 
             guard let context = CGContext(

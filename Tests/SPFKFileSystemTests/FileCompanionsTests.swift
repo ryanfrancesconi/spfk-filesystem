@@ -179,7 +179,7 @@
             defer { dir.remove() }
 
             let identifier = UUID().uuidString
-            let still = try LivePhotoFixtures.still(.heic, identifier: identifier, in: dir.url)
+            let still = try await LivePhotoFixtures.still(.heic, identifier: identifier, in: dir.url)
             let movie = try await LivePhotoFixtures.movie(identifier: identifier, in: dir.url)
 
             let companions = await FileCompanions.resolve([still])
@@ -195,7 +195,7 @@
 
             let identifier = UUID().uuidString
             let name = "IMG_\(Int.random(in: 1000 ... 9999))"
-            let still = try LivePhotoFixtures.still(.heic, identifier: identifier, named: name, in: dir.url)
+            let still = try await LivePhotoFixtures.still(.heic, identifier: identifier, named: name, in: dir.url)
             let movie = try await LivePhotoFixtures.movie(identifier: identifier, named: name, in: dir.url)
 
             #expect(await FileCommands.trashSet(for: [still]) == [still, movie])
@@ -216,7 +216,7 @@
             defer { dir.remove() }
 
             let identifier = UUID().uuidString
-            let still = try LivePhotoFixtures.still(.heic, identifier: identifier, in: dir.url)
+            let still = try await LivePhotoFixtures.still(.heic, identifier: identifier, in: dir.url)
             let movie = try await LivePhotoFixtures.movie(identifier: identifier, in: dir.url)
 
             let result = try await FileCommands.duplicate(urls: [still])
@@ -233,7 +233,7 @@
             defer { dir.remove() }
 
             let identifier = UUID().uuidString
-            let still = try LivePhotoFixtures.still(.heic, identifier: identifier, in: dir.url)
+            let still = try await LivePhotoFixtures.still(.heic, identifier: identifier, in: dir.url)
             let movie = try await LivePhotoFixtures.movie(identifier: identifier, in: dir.url)
 
             let result = try await FileCommands.duplicate(urls: [still, movie])
