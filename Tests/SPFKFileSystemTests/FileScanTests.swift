@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SPFKBase
 import SPFKFileSystem
 import SPFKTesting
@@ -90,11 +91,11 @@ final class FileScanTests: BinTestCase {
             }
         }
 
-        let signal = ParseStopSignal()
+        let stopped = OSAllocatedUnfairLock(initialState: false)
         let result = await FileSystem.scanFiles(
             in: [root],
-            shouldStop: { signal.isStopped },
-            onFound: { _ in signal.stop() }
+            shouldStop: { stopped.withLock { $0 } },
+            onFound: { _ in stopped.withLock { $0 = true } }
         )
 
         #expect(result.wasStopped)
