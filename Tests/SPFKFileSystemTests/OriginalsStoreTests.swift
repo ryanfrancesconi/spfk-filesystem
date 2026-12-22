@@ -126,6 +126,20 @@ final class OriginalsStoreTests: BinTestCase {
         #expect(store.original(for: renamed) == kept)
     }
 
+    /// Listing a large folder per file is too slow, so the record names the original's extension.
+    @Test func findingAnOriginalNeverListsTheFolder() throws {
+        let url = try file("kick.wav")
+        let kept = try #require(try store.keep(url))
+        let renamed = url.deletingPathExtension().appendingPathExtension("aif")
+        try FileManager.default.moveItem(at: url, to: renamed)
+
+        // Searchable, not listable.
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: store.root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: store.root.path) }
+
+        #expect(store.original(for: renamed) == kept)
+    }
+
     // MARK: - Discard
 
     @Test func discardRemovesTheOriginalItsRecordAndTheMark() throws {

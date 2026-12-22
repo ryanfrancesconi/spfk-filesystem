@@ -9,7 +9,8 @@ import SPFKBase
 /// No state of its own: every answer comes from the file system, so it can be used from any task.
 /// The attribute rides `replaceItemAt`, renames and copies, so a copy of a file shares its original.
 public struct OriginalsStore: Sendable, Equatable {
-    /// Holds `<id>.<ext>` originals and `<id>.json` records, flat.
+    /// Holds `<id>.<ext>` originals and `<id>.json` records. Flat, since every lookup is by exact name
+    /// and only the totals, a move and Delete Backups list it.
     public let root: URL
 
     /// `com.spongefork.original.<product>`, so two products keep separate originals of one file.
@@ -30,7 +31,7 @@ public struct OriginalsStore: Sendable, Equatable {
         return kept(id: id, pathExtension: url.pathExtension)
     }
 
-    /// The original with `id` in ``root``, or nil. The extension is tried first, then the folder is searched.
+    /// The original with `id` in ``root``, or nil. `pathExtension` is tried first, then the record's.
     func kept(id: UUID, pathExtension: String) -> KeptOriginal? {
         let recordURL = root.appendingPathComponent("\(id.uuidString).json")
         let fileManager = FileManager.default
@@ -40,12 +41,20 @@ public struct OriginalsStore: Sendable, Equatable {
             return KeptOriginal(id: id, url: direct, recordURL: recordURL)
         }
 
-        // A Rename that changed the extension leaves the original under the old one.
-        guard let names = try? fileManager.contentsOfDirectory(atPath: root.path),
-              let name = names.first(where: { $0.hasPrefix(id.uuidString + ".") && !$0.hasSuffix(".json") })
-        else { return nil }
+        // A stale mark names nothing.
+        guard fileManager.fileExists(atPath: recordURL.path) else { return nil }
 
-        return KeptOriginal(id: id, url: root.appendingPathComponent(name), recordURL: recordURL)
+        // A Rename that changed the extension leaves the original under the old one.
+        do {
+            let keptExtension = URL(fileURLWithPath: try OriginalRecord.read(from: recordURL).filename).pathExtension
+            let url = root.appendingPathComponent(id.uuidString).appendingPathExtension(keptExtension)
+            return fileManager.fileExists(atPath: url.path) ? KeptOriginal(id: id, url: url, recordURL: recordURL) : nil
+        } catch {
+            Log.error("The record of original \(id.uuidString) could not be read", error)
+            return items()
+                .first { $0.lastPathComponent.hasPrefix(id.uuidString) && $0.pathExtension != "json" }
+                .map { KeptOriginal(id: id, url: $0, recordURL: recordURL) }
+        }
     }
 
     /// Copies `url` into the store and marks `url`, unless it already has an original.
