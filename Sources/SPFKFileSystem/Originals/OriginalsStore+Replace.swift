@@ -25,7 +25,11 @@ extension OriginalsStore {
         }
 
         do {
-            try originals?.noteRender(of: url, kinds: kinds)
+            if let originals {
+                try originals.noteRender(of: url, kinds: kinds)
+            } else {
+                try removeRevertedMarks(from: url)
+            }
         } catch {
             Log.error("The render of \(url.lastPathComponent) could not be noted beside its original", error)
         }

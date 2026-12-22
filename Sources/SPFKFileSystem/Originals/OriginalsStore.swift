@@ -16,6 +16,9 @@ public struct OriginalsStore: Sendable, Equatable {
     /// `com.spongefork.original.<product>`, so two products keep separate originals of one file.
     public let attributeName: String
 
+    /// On a file that Revert to Original put back: how many of its record's renders came before that.
+    var revertedAttributeName: String { attributeName + Self.revertedSuffix }
+
     /// Written into each record.
     public let productIdentifier: String
 
@@ -83,6 +86,7 @@ public struct OriginalsStore: Sendable, Equatable {
             // A stale mark, whose original is gone, travels with the copy. An original carrying it
             // would put that mark back on the file when reverted.
             try removeAttribute(from: partial)
+            try removeAttribute(revertedAttributeName, from: partial)
 
             try fileManager.moveItem(at: partial, to: kept.url)
 
@@ -97,6 +101,7 @@ public struct OriginalsStore: Sendable, Equatable {
             )
             try record.write(to: kept.recordURL)
 
+            try removeAttribute(revertedAttributeName, from: url)
             try setAttribute(id, on: url)
         } catch {
             for leftover in [partial, kept.url, kept.recordURL] where fileManager.fileExists(atPath: leftover.path) {
@@ -127,6 +132,7 @@ public struct OriginalsStore: Sendable, Equatable {
         }
     }
 
+    /// Every render noted, those into copies that share the original included.
     public func record(of kept: KeptOriginal) throws -> OriginalRecord {
         try OriginalRecord.read(from: kept.recordURL)
     }
@@ -137,13 +143,6 @@ public struct OriginalsStore: Sendable, Equatable {
 
         var record = try record(of: kept)
         record.renders.append(.init(date: Date(), kinds: kinds))
-        try record.write(to: kept.recordURL)
-    }
-
-    /// Empties the record's renders: the file holds its original's content again.
-    public func clearRenders(of kept: KeptOriginal) throws {
-        var record = try record(of: kept)
-        record.renders = []
         try record.write(to: kept.recordURL)
     }
 }

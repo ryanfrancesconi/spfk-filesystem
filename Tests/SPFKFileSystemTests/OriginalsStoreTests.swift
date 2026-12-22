@@ -264,15 +264,31 @@ final class OriginalsStoreTests: BinTestCase {
         #expect(record.renders.map(\.kinds) == [["reverse"]])
     }
 
-    @Test func clearRendersEmptiesTheRecordAndKeepsTheOriginal() throws {
+    /// Fields only an earlier, reverted render rewrote hold the user's edits since.
+    @Test func onlyRendersSinceTheLastRevertAreToRevert() throws {
         let url = try file()
-        try OriginalsStore.replace(url, with: try file(".r.wav", contents: "r"), kinds: ["trim"], keeping: store)
+        try OriginalsStore.replace(url, with: try file(".r1.wav", contents: "one"), kinds: ["trim"], keeping: store)
         let kept = try #require(store.original(for: url))
 
-        try store.clearRenders(of: kept)
+        try store.markReverted(url, to: kept)
+        #expect(try store.recordToRevert(url, to: kept) == nil)
 
-        #expect(try store.record(of: kept).renders.isEmpty)
-        #expect(store.original(for: url) == kept)
+        try OriginalsStore.replace(url, with: try file(".r2.wav", contents: "two"), kinds: ["fade"], keeping: store)
+        #expect(try store.recordToRevert(url, to: kept)?.renderedKinds == ["fade"])
+    }
+
+    /// The mark of a revert to an original since deleted says nothing about the next one.
+    @Test func aNewOriginalStartsUnreverted() throws {
+        let url = try file()
+        try OriginalsStore.replace(url, with: try file(".r1.wav", contents: "one"), kinds: ["trim"], keeping: store)
+        try store.markReverted(url, to: try #require(store.original(for: url)))
+        try store.removeAll()
+
+        try OriginalsStore.replace(url, with: try file(".r2.wav", contents: "two"), kinds: ["fade"], keeping: store)
+
+        let kept = try #require(store.original(for: url))
+        #expect(try store.recordToRevert(url, to: kept)?.renderedKinds == ["fade"])
+        #expect(try FileXattrs.value(store.revertedAttributeName, of: kept.url) == nil)
     }
 
     // MARK: - Space
@@ -302,15 +318,6 @@ final class OriginalsStoreTests: BinTestCase {
         #expect(FileManager.default.fileExists(atPath: store.root.path))
     }
 
-    @Test func aFileTheStoreCanCloneNeedsNoRoom() throws {
-        let url = try file()
-        try FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
-        let values = try store.root.resourceValues(forKeys: [.volumeSupportsFileCloningKey])
-        try #require(values.volumeSupportsFileCloning == true, "the temporary folder's volume cannot clone")
-
-        #expect(store.hasRoom(for: [url]))
-    }
-}
     /// Finder writes `.DS_Store` into a folder the user opens from Settings.
     @Test func aFileTheStoreDidNotMakeIsNotCountedMovedOrDeleted() throws {
         let url = try file()
@@ -340,3 +347,12 @@ final class OriginalsStoreTests: BinTestCase {
         #expect(store.total().count == 0)
     }
 
+    @Test func aFileTheStoreCanCloneNeedsNoRoom() throws {
+        let url = try file()
+        try FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
+        let values = try store.root.resourceValues(forKeys: [.volumeSupportsFileCloningKey])
+        try #require(values.volumeSupportsFileCloning == true, "the temporary folder's volume cannot clone")
+
+        #expect(store.hasRoom(for: [url]))
+    }
+}
