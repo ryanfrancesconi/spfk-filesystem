@@ -297,3 +297,32 @@ final class OriginalsStoreTests: BinTestCase {
         #expect(store.hasRoom(for: [url]))
     }
 }
+    /// Finder writes `.DS_Store` into a folder the user opens from Settings.
+    @Test func aFileTheStoreDidNotMakeIsNotCountedMovedOrDeleted() throws {
+        let url = try file()
+        _ = try store.keep(url)
+        let foreign = store.root.appendingPathComponent(".DS_Store")
+        try Data("old".utf8).write(to: foreign)
+        let destination = OriginalsStore(root: bin.appendingPathComponent("New"), product: "test")
+        try FileManager.default.createDirectory(at: destination.root, withIntermediateDirectories: true)
+        try Data("new".utf8).write(to: destination.root.appendingPathComponent(".DS_Store"))
+
+        #expect(store.total().count == 1)
+        _ = try OriginalsMove.move(store.items(), to: destination.root)
+        #expect(destination.original(for: url) != nil)
+
+        try destination.removeAll()
+        #expect(destination.total().count == 0)
+        #expect(try contents(foreign) == "old")
+        #expect(try contents(destination.root.appendingPathComponent(".DS_Store")) == "new")
+    }
+
+    @Test func aCrashsPartialIsCountedAndDeleted() throws {
+        try FileManager.default.createDirectory(at: store.root, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: store.root.appendingPathComponent(".\(UUID().uuidString).partial"))
+
+        #expect(store.total().count == 1)
+        try store.removeAll()
+        #expect(store.total().count == 0)
+    }
+

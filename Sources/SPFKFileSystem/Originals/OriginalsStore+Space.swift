@@ -59,16 +59,24 @@ extension OriginalsStore {
         }
     }
 
-    /// Every item in ``root``; none when it does not exist.
+    /// Every item the store made in ``root``, so not Finder's `.DS_Store`; none when it does not exist.
     public func items() -> [URL] {
         guard FileManager.default.fileExists(atPath: root.path) else { return [] }
 
         do {
-            return try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])
+            return try FileManager.default
+                .contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])
+                .filter { Self.isItem(named: $0.lastPathComponent) }
         } catch {
             Log.error("The originals folder could not be listed", error)
             return []
         }
+    }
+
+    /// `<id>`, `<id>.<ext>` or `.<id>.partial`.
+    static func isItem(named name: String) -> Bool {
+        let stem = (name.hasPrefix(".") ? name.dropFirst() : name[...]).prefix { $0 != "." }
+        return UUID(uuidString: String(stem)) != nil
     }
 
     static func size(of url: URL) -> Int64 {
