@@ -223,7 +223,7 @@
             let url = URL(fileURLWithPath: "/tmp/IMG_1234.HEIC")
 
             for _ in 0 ..< 20 {
-                #expect(!URL.isRenderSiblingName(FileCommands.renameStagingURL(for: url).lastPathComponent))
+                #expect(!RenderSibling.isSiblingName(FileCommands.renameStagingURL(for: url).lastPathComponent))
             }
         }
     }

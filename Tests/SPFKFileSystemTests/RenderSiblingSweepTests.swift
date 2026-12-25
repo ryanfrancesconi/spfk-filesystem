@@ -30,15 +30,15 @@ final class RenderSiblingSweepTests {
     private var leftover: String { ".\(UUID().uuidString)-photo.jpg" }
 
     @Test func aRenderSiblingIsNamedSoTheSweepFindsIt() {
-        let sibling = URL(fileURLWithPath: "/Photos/photo.jpg").renderSiblingURL()
-        #expect(URL.isRenderSiblingName(sibling.lastPathComponent))
+        let sibling = RenderSibling.url(beside: URL(fileURLWithPath: "/Photos/photo.jpg"))
+        #expect(RenderSibling.isSiblingName(sibling.lastPathComponent))
         #expect(sibling.deletingLastPathComponent().path == "/Photos")
     }
 
     @Test func anOldLeftoverIsRemoved() throws {
         let url = try file(leftover, modified: .distantPast)
 
-        URL.removeStaleRenderSiblings(in: directory, olderThan: launch)
+        RenderSibling.removeStale(in: directory, olderThan: launch)
 
         #expect(!url.exists)
     }
@@ -47,7 +47,7 @@ final class RenderSiblingSweepTests {
     @Test func aNewLeftoverIsKept() throws {
         let url = try file(leftover, modified: launch.addingTimeInterval(1))
 
-        URL.removeStaleRenderSiblings(in: directory, olderThan: launch)
+        RenderSibling.removeStale(in: directory, olderThan: launch)
 
         #expect(url.exists)
     }
@@ -55,7 +55,7 @@ final class RenderSiblingSweepTests {
     @Test func anOrdinaryFileIsKept() throws {
         let url = try file("photo.jpg", modified: .distantPast)
 
-        URL.removeStaleRenderSiblings(in: directory, olderThan: launch)
+        RenderSibling.removeStale(in: directory, olderThan: launch)
 
         #expect(url.exists)
     }
@@ -63,7 +63,7 @@ final class RenderSiblingSweepTests {
     @Test func aVisibleFileNamedLikeALeftoverIsKept() throws {
         let url = try file("\(UUID().uuidString)-photo.jpg", modified: .distantPast)
 
-        URL.removeStaleRenderSiblings(in: directory, olderThan: launch)
+        RenderSibling.removeStale(in: directory, olderThan: launch)
 
         #expect(url.exists)
     }
@@ -73,7 +73,7 @@ final class RenderSiblingSweepTests {
             let url = try file("photo.jpg", modified: launch)
 
             await #expect(throws: CocoaError.self) {
-                _ = try await url.renderToSibling { sibling in
+                _ = try await RenderSibling.render(beside: url) { sibling in
                     try Data([2]).write(to: sibling)
                     throw CocoaError(.fileWriteUnknown)
                 }

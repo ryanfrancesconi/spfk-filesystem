@@ -47,7 +47,7 @@ final class ReplacedFileDisposalTests {
         try Data("replaced".utf8).write(to: held)
         try FileManager.default.setAttributes([.modificationDate: Date.distantPast], ofItemAtPath: held.path)
 
-        URL.removeStaleRenderSiblings(in: directory, olderThan: .distantFuture)
+        RenderSibling.removeStale(in: directory, olderThan: .distantFuture)
 
         #expect(held.exists)
     }

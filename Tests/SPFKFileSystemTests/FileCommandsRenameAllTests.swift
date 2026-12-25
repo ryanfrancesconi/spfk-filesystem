@@ -187,7 +187,7 @@
             try Data("parked".utf8).write(to: staged)
             try FileManager.default.setAttributes([.modificationDate: Date.distantPast], ofItemAtPath: staged.path)
 
-            URL.removeStaleRenderSiblings(in: dir.url, olderThan: .distantFuture)
+            RenderSibling.removeStale(in: dir.url, olderThan: .distantFuture)
 
             #expect(FileManager.default.fileExists(atPath: staged.path))
         }
