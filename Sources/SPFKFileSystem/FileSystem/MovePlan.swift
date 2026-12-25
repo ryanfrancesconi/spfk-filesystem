@@ -164,10 +164,10 @@ public struct MovedFolders: Sendable, Hashable {
     }
 }
 
-extension Dictionary where Key == URL, Value == URL {
-    /// Any file in the mapping changes folder.
-    public var movesAcrossFolders: Bool {
-        contains {
+extension MovePlan {
+    /// Whether any file in `mapping`, each source → its destination, changes folder.
+    public static func movesAcrossFolders(_ mapping: [URL: URL]) -> Bool {
+        mapping.contains {
             $0.key.deletingLastPathComponent().standardizedFileURL.path
                 != $0.value.deletingLastPathComponent().standardizedFileURL.path
         }

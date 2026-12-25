@@ -124,8 +124,8 @@
         @Test func movesAcrossFoldersIsTrueOnlyWhenAKeyChangesFolder() {
             let a = URL(fileURLWithPath: "/r/a.jpg")
 
-            #expect(![a: URL(fileURLWithPath: "/r/b.jpg")].movesAcrossFolders)
-            #expect([a: URL(fileURLWithPath: "/r/b.jpg"), URL(fileURLWithPath: "/r/c.jpg"): URL(fileURLWithPath: "/r/2024/c.jpg")].movesAcrossFolders)
+            #expect(!MovePlan.movesAcrossFolders([a: URL(fileURLWithPath: "/r/b.jpg")]))
+            #expect(MovePlan.movesAcrossFolders([a: URL(fileURLWithPath: "/r/b.jpg"), URL(fileURLWithPath: "/r/c.jpg"): URL(fileURLWithPath: "/r/2024/c.jpg")]))
         }
     }
 
