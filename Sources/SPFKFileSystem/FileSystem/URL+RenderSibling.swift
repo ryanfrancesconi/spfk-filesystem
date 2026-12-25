@@ -54,6 +54,24 @@ extension URL {
 
             Self.removeStaleRenderSiblings(in: folder, olderThan: launch)
         }
+
+        /// Runs `render` into a hidden sibling of this file and returns the sibling. A render that throws leaves none.
+        ///
+        /// This file is not touched: the render can read it, and ``OriginalsStore/replace(_:with:kinds:keeping:)``
+        /// swaps the sibling in.
+        public nonisolated(nonsending) func renderToSibling(_ render: (URL) async throws -> Void) async throws -> URL {
+            removeStaleRenderSiblingsOnce()
+            let sibling = renderSiblingURL()
+
+            do {
+                try await render(sibling)
+            } catch {
+                try? FileManager.default.removeItem(at: sibling)
+                throw error
+            }
+
+            return sibling
+        }
     #endif
 
     /// `.` then a UUID's 36 characters, then `-`.

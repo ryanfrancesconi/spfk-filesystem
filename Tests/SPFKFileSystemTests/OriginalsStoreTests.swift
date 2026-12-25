@@ -192,6 +192,40 @@ final class OriginalsStoreTests: BinTestCase {
         #expect(try contents(url) == "original")
     }
 
+    @Test func aFailedSwapRemovesTheRender() throws {
+        let url = try file()
+        let folder = url.deletingLastPathComponent()
+        let render = bin.appendingPathComponent(".render.wav")
+        try Data("rendered".utf8).write(to: render)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+
+        #expect(throws: (any Error).self) {
+            try OriginalsStore.replace(url, with: render, kinds: ["trim"], keeping: nil)
+        }
+
+        #expect(!render.exists)
+        #expect(try contents(url) == "original")
+    }
+
+    @Test func anOriginalThatCannotBeKeptRemovesTheRenderAndLeavesTheFile() throws {
+        let url = try file()
+        let render = try file(".render.wav", contents: "rendered")
+        let root = bin.appendingPathComponent("ReadOnly", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path) }
+
+        #expect(throws: (any Error).self) {
+            try OriginalsStore.replace(
+                url, with: render, kinds: ["trim"], keeping: OriginalsStore(root: root, product: "test")
+            )
+        }
+
+        #expect(!render.exists)
+        #expect(try contents(url) == "original")
+    }
+
     @Test func replaceWithoutAStoreOnlySwaps() throws {
         let url = try file()
         let render = try file(".render.wav", contents: "rendered")

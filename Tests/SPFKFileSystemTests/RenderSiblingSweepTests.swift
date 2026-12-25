@@ -67,4 +67,19 @@ final class RenderSiblingSweepTests {
 
         #expect(url.exists)
     }
+
+    #if os(macOS)
+        @Test func aRenderThatThrowsLeavesNoSibling() async throws {
+            let url = try file("photo.jpg", modified: launch)
+
+            await #expect(throws: CocoaError.self) {
+                _ = try await url.renderToSibling { sibling in
+                    try Data([2]).write(to: sibling)
+                    throw CocoaError(.fileWriteUnknown)
+                }
+            }
+
+            #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["photo.jpg"])
+        }
+    #endif
 }
