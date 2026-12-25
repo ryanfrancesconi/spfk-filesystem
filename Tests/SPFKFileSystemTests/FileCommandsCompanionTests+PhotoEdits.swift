@@ -22,8 +22,8 @@
             let lower = try dir.file(named: "IMG_2000.HEIC")
             let lowerEdit = try dir.file(named: "IMG_2000.aae")
 
-            #expect(upper.existingCompanionURLs == [upperEdit])
-            #expect(lower.existingCompanionURLs == [lowerEdit])
+            #expect(FileCompanions.existingSidecars(for: upper) == [upperEdit])
+            #expect(FileCompanions.existingSidecars(for: lower) == [lowerEdit])
         }
 
         @Test func anOriginalEditRecordBelongsToThePhotoOfItsNumber() throws {
@@ -35,9 +35,9 @@
             let edited = try dir.file(named: "IMG_E1234.HEIC")
             let record = try dir.file(named: "IMG_O1234.aae")
 
-            #expect(heic.existingCompanionURLs == [record])
-            #expect(jpeg.existingCompanionURLs == [record])
-            #expect(edited.existingCompanionURLs.isEmpty)
+            #expect(FileCompanions.existingSidecars(for: heic) == [record])
+            #expect(FileCompanions.existingSidecars(for: jpeg) == [record])
+            #expect(FileCompanions.existingSidecars(for: edited).isEmpty)
         }
 
         @Test func anEditedPhotoHasNoneOfItsOriginalsCompanions() throws {
@@ -49,8 +49,8 @@
             _ = try dir.file(named: "IMG_1234.aae")
             _ = try dir.file(named: "IMG_O1234.aae")
 
-            #expect(original.existingCompanionURLs.count == 2)
-            #expect(edited.existingCompanionURLs.isEmpty)
+            #expect(FileCompanions.existingSidecars(for: original).count == 2)
+            #expect(FileCompanions.existingSidecars(for: edited).isEmpty)
         }
 
         @Test func aSoundBesideASameNamedEditRecordHasNone() throws {
@@ -60,7 +60,7 @@
             let sound = try dir.file(named: "IMG_1234.wav")
             _ = try dir.file(named: "IMG_1234.aae")
 
-            #expect(sound.existingCompanionURLs.isEmpty)
+            #expect(FileCompanions.existingSidecars(for: sound).isEmpty)
         }
 
         @Test func aRAWKeepsItsSidecarAndGainsItsEditRecord() throws {
@@ -71,7 +71,7 @@
             let sidecar = try dir.file(named: "DSCF3303.xmp")
             let record = try dir.file(named: "DSCF3303.aae")
 
-            #expect(raw.existingCompanionURLs == [sidecar, record])
+            #expect(FileCompanions.existingSidecars(for: raw) == [sidecar, record])
         }
 
         // MARK: - Rename

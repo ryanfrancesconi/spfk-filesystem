@@ -23,10 +23,10 @@
             defer { dir.remove() }
 
             let raw = try dir.file(named: "DSCF3303.RAF")
-            #expect(raw.existingCompanionURLs.isEmpty)
+            #expect(FileCompanions.existingSidecars(for: raw).isEmpty)
 
             let sidecar = try dir.file(named: "DSCF3303.xmp")
-            #expect(raw.existingCompanionURLs == [sidecar])
+            #expect(FileCompanions.existingSidecars(for: raw) == [sidecar])
         }
 
         @Test func aDNGBesideASameNamedSidecarHasNoCompanion() throws {
@@ -36,7 +36,7 @@
             let dng = try dir.file(named: "DSCF0060.dng")
             _ = try dir.file(named: "DSCF0060.xmp")
 
-            #expect(dng.existingCompanionURLs.isEmpty)
+            #expect(FileCompanions.existingSidecars(for: dng).isEmpty)
         }
 
         // MARK: - Rename

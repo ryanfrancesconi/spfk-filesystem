@@ -54,8 +54,8 @@
                     continue
                 }
 
-                let found = source.existingCompanionURLs
-                let companions = zip(found, URL.companionDestinations(found, forOwner: destination)).map {
+                let found = FileCompanions.existingSidecars(for: source)
+                let companions = zip(found, FileCompanions.destinations(for: found, owner: destination)).map {
                     MovePlan.CompanionMove(from: $0, to: $1)
                 }
 

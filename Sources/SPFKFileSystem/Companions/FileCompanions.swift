@@ -61,7 +61,7 @@ public enum FileCompanions {
         var claimed: Set<URL> = []
 
         for url in urls where !pairedMovies.contains(url.standardizedFileURL.path) && result[url] == nil {
-            var companions = url.existingCompanionURLs
+            var companions = existingSidecars(for: url)
 
             if let movie = movies[url] {
                 companions.append(movie)
@@ -71,22 +71,6 @@ public enum FileCompanions {
         }
 
         return result
-    }
-
-    /// A sibling of `url` named `<base>.<extension>` in any of `extensions`, named as it is on disk.
-    static func existingSibling(of url: URL, named base: String, extensions: [String]) -> URL? {
-        let folder = url.deletingLastPathComponent()
-
-        for pathExtension in extensions {
-            let candidate = folder.appendingPathComponent(base).appendingPathExtension(pathExtension)
-            guard FileManager.default.fileExists(atPath: candidate.path) else { continue }
-
-            // A case-insensitive volume finds either spelling; the name on disk is the one to use.
-            guard let name = try? candidate.resourceValues(forKeys: [.nameKey]).name else { return candidate }
-            return folder.appendingPathComponent(name)
-        }
-
-        return nil
     }
 
     /// A still that can be a Live Photo's: an image other than a RAW.

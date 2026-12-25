@@ -40,7 +40,7 @@
                 // A companion that is itself a duplicated row has a copy of its own.
                 let own = (companions[original] ?? []).filter { copies[$0] == nil }
 
-                for (companion, destination) in zip(own, URL.companionDestinations(own, forOwner: copy)) {
+                for (companion, destination) in zip(own, FileCompanions.destinations(for: own, owner: copy)) {
 
                     guard !FileManager.default.fileExists(atPath: destination.path) else {
                         Log.error("Skipped copying \(companion.lastPathComponent): \(destination.lastPathComponent) already exists")
