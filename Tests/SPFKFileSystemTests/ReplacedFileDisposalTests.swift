@@ -51,4 +51,17 @@ final class ReplacedFileDisposalTests {
 
         #expect(held.exists)
     }
+
+    @Test func aFileThatCannotBeTrashedIsLeftWhereTheErrorSays() throws {
+        let backup = try makeBackup()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
+
+        let error = #expect(throws: ReplacedFileLeftError.self) {
+            try ReplacedFileDisposal.trash.dispose(of: backup, named: "shark.jpg")
+        }
+
+        #expect(error?.location == backup)
+        #expect(backup.exists)
+    }
 }

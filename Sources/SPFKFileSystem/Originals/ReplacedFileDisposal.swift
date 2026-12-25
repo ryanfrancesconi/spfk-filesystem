@@ -2,6 +2,12 @@
 
 import Foundation
 
+/// A replaced file that could not be disposed of, and where it still is.
+public struct ReplacedFileLeftError: Error {
+    public let location: URL
+    public let underlying: any Error
+}
+
 /// What Revert to Original does with the file it replaced.
 public enum ReplacedFileDisposal: Sendable {
     /// Moves it to the Trash under the file's own name.
@@ -9,6 +15,9 @@ public enum ReplacedFileDisposal: Sendable {
 
     /// Removes it. For tests, which would otherwise fill the user's Trash.
     case delete
+
+    /// Leaves it and throws. For tests.
+    case refuse
 
     /// A hidden name beside `url` to hold the file replaced there until it is disposed of. Never the
     /// render-sibling shape, which a sweep deletes.
@@ -19,14 +28,28 @@ public enum ReplacedFileDisposal: Sendable {
     /// Disposes of `backup`, the replaced file under a hidden name, as `name`.
     ///
     /// - Returns: where it landed in the Trash, or nil when deleted.
+    /// - Throws: ``ReplacedFileLeftError``.
     @discardableResult
     public func dispose(of backup: URL, named name: String) throws -> URL? {
-        let fileManager = FileManager.default
-
-        guard self == .trash else {
-            try fileManager.removeItem(at: backup)
-            return nil
+        do {
+            switch self {
+            case .trash:
+                return try trash(backup, named: name)
+            case .delete:
+                try FileManager.default.removeItem(at: backup)
+                return nil
+            case .refuse:
+                throw CocoaError(.fileWriteNoPermission)
+            }
+        } catch let error as ReplacedFileLeftError {
+            throw error
+        } catch {
+            throw ReplacedFileLeftError(location: backup, underlying: error)
         }
+    }
+
+    private func trash(_ backup: URL, named name: String) throws -> URL? {
+        let fileManager = FileManager.default
 
         // Renamed inside a hidden folder on the same volume, so the folder never shows the real name twice.
         let folder = Self.holdingURL(for: backup.deletingLastPathComponent().appendingPathComponent(name))
@@ -43,7 +66,11 @@ public enum ReplacedFileDisposal: Sendable {
             try fileManager.trashItem(at: named, resultingItemURL: &result)
             return result as URL?
         } catch {
-            try? fileManager.moveItem(at: named, to: backup)
+            do {
+                try fileManager.moveItem(at: named, to: backup)
+            } catch {
+                throw ReplacedFileLeftError(location: named, underlying: error)
+            }
             throw error
         }
     }
