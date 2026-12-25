@@ -40,4 +40,15 @@ final class ReplacedFileDisposalTests {
         #expect(try ReplacedFileDisposal.delete.dispose(of: try makeBackup(), named: "shark.jpg") == nil)
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
+
+    /// The replaced file keeps its own date, so only its name can keep the sweep off it.
+    @Test func aHeldFileSurvivesTheRenderSiblingSweep() throws {
+        let held = ReplacedFileDisposal.holdingURL(for: directory.appendingPathComponent("shark.jpg"))
+        try Data("replaced".utf8).write(to: held)
+        try FileManager.default.setAttributes([.modificationDate: Date.distantPast], ofItemAtPath: held.path)
+
+        URL.removeStaleRenderSiblings(in: directory, olderThan: .distantFuture)
+
+        #expect(held.exists)
+    }
 }

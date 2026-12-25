@@ -10,6 +10,12 @@ public enum ReplacedFileDisposal: Sendable {
     /// Removes it. For tests, which would otherwise fill the user's Trash.
     case delete
 
+    /// A hidden name beside `url` to hold the file replaced there until it is disposed of. Never the
+    /// render-sibling shape, which a sweep deletes.
+    public static func holdingURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(".spfk-replaced-\(UUID().uuidString)-\(url.lastPathComponent)")
+    }
+
     /// Disposes of `backup`, the replaced file under a hidden name, as `name`.
     ///
     /// - Returns: where it landed in the Trash, or nil when deleted.
@@ -23,10 +29,11 @@ public enum ReplacedFileDisposal: Sendable {
         }
 
         // Renamed inside a hidden folder on the same volume, so the folder never shows the real name twice.
-        // Named as a render sibling, so a crash's leftover is swept on the next launch.
-        let folder = backup.deletingLastPathComponent().appendingPathComponent(name).renderSiblingURL()
+        let folder = Self.holdingURL(for: backup.deletingLastPathComponent().appendingPathComponent(name))
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: false)
-        defer { try? fileManager.removeItem(at: folder) }
+
+        // Only when empty: a file that could be neither trashed nor moved back stays in it.
+        defer { rmdir(folder.path) }
 
         let named = folder.appendingPathComponent(name)
         try fileManager.moveItem(at: backup, to: named)
