@@ -12,14 +12,14 @@ extension URL {
     public var existingCompanionURLs: [URL] {
         var companions: [URL] = []
 
-        if let sidecar = existingXMPSidecarURL {
+        if let sidecar = XMPSidecarFile.existing(for: self) {
             companions.append(sidecar)
         }
 
         guard mayHaveEditRecord else { return companions }
 
         for base in editRecordBaseNames {
-            guard let record = existingSibling(named: base, extensions: ["aae", "AAE"]),
+            guard let record = FileCompanions.existingSibling(of: self, named: base, extensions: ["aae", "AAE"]),
                   !companions.contains(record)
             else { continue }
 
@@ -87,21 +87,5 @@ extension URL {
         guard number.isNotEmpty, number.allSatisfy({ $0.isASCII && $0.isNumber }) else { return [base] }
 
         return [base, "IMG_O" + number]
-    }
-
-    /// A sibling `<base>.<extension>` in any of `extensions`, named as it is on disk.
-    private func existingSibling(named base: String, extensions: [String]) -> URL? {
-        let folder = deletingLastPathComponent()
-
-        for pathExtension in extensions {
-            let candidate = folder.appendingPathComponent(base).appendingPathExtension(pathExtension)
-            guard FileManager.default.fileExists(atPath: candidate.path) else { continue }
-
-            // A case-insensitive volume finds either spelling; the name on disk is the one to use.
-            guard let name = try? candidate.resourceValues(forKeys: [.nameKey]).name else { return candidate }
-            return folder.appendingPathComponent(name)
-        }
-
-        return nil
     }
 }
