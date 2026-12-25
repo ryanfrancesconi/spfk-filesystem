@@ -138,6 +138,42 @@
             #expect(delegate.state.withLock(\.cancelledAtFinish) == [true])
         }
 
+        /// A change still waiting to be delivered when observation stops is reported after a restart.
+        @Test func aChangeDroppedByStopIsReportedAfterARestart() async throws {
+            defer { try? FileManager.default.removeItem(at: root) }
+
+            let a = try makeFile("a")
+            let delegate = HoldingDelegate()
+            delegate.release()
+            let observer = FileModificationObserver(trackedFiles: [a: Self.stale], delegate: delegate, coalescingInterval: 0.3)
+            await observer.start()
+            await observer.handleFSEvents(paths: [a.path], flags: [0])
+            await observer.stop()
+            #expect(delegate.state.withLock(\.started).isEmpty)
+
+            await observer.start()
+            await observer.handleFSEvents(paths: [a.path], flags: [0])
+            try await waitUntil { delegate.state.withLock(\.finished.count) == 1 }
+
+            #expect(delegate.state.withLock(\.finished) == [[a]])
+            await observer.stop()
+        }
+
+        /// The app's own write, taken as the baseline while an earlier change was still waiting.
+        @Test func stopKeepsABaselineRefreshedWhileAChangeWaited() async throws {
+            defer { try? FileManager.default.removeItem(at: root) }
+
+            let a = try makeFile("a")
+            let observer = FileModificationObserver(trackedFiles: [a: Self.stale], delegate: HoldingDelegate())
+            await observer.start()
+            await observer.handleFSEvents(paths: [a.path], flags: [0])
+            await observer.refreshTrackedState(for: [a])
+
+            await observer.stop()
+
+            #expect(await observer.trackedState(for: a) == FileModificationState(url: a))
+        }
+
         /// The table still holds the dates from before a change the observer has already reported.
         @Test func reseedingKeepsAStateTheObserverHasMovedPast() async throws {
             defer { try? FileManager.default.removeItem(at: root) }

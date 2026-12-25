@@ -64,6 +64,7 @@
                     guard let kind = cachedState.change(to: currentState) else { continue }
 
                     modificationStates[fileURL] = currentState
+                    if pendingBaselines[fileURL] == nil { pendingBaselines[fileURL] = cachedState }
                     modifications[fileURL] = kind
                 }
             }
@@ -98,6 +99,7 @@
         private func flushPending() -> [URL: FileModificationKind] {
             let modifications = pendingModifications
             pendingModifications.removeAll()
+            pendingBaselines.removeAll()
             return modifications
         }
     }

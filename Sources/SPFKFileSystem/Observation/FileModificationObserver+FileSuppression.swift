@@ -27,6 +27,7 @@
         public func refreshTrackedState(for urls: Set<URL>) {
             for url in urls where modificationStates[url] != nil {
                 modificationStates[url] = FileModificationState(url: url)
+                pendingBaselines[url] = nil
             }
         }
 

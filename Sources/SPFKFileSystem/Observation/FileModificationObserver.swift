@@ -70,6 +70,9 @@
         /// Coalescing state. A file that changes twice before the flush keeps the more severe
         /// classification -- an attribute write following a content write must not downgrade it.
         var pendingModifications: [URL: FileModificationKind] = [:]
+
+        /// Each pending file's state from before its change, which ``stop()`` puts back.
+        var pendingBaselines: [URL: FileModificationState] = [:]
         var coalescingTask: Task<Void, Error>?
 
         /// The delegate call in flight. Only ``stop()`` cancels it.
@@ -162,8 +165,8 @@
 
         /// Stops observing and releases the `FSEventStream`.
         ///
-        /// Drops pending modifications, and cancels the delegate call in flight and waits for it to
-        /// return. Safe to call multiple times.
+        /// Drops pending modifications, leaving each to be found again after a ``start()``. Cancels
+        /// the delegate call in flight and waits for it to return. Safe to call multiple times.
         public func stop() async {
             if let stream {
                 Self.tearDown(stream)
@@ -174,6 +177,11 @@
             coalescingTask?.cancel()
             coalescingTask = nil
             pendingModifications.removeAll()
+
+            for (url, baseline) in pendingBaselines where modificationStates[url] != nil {
+                modificationStates[url] = baseline
+            }
+            pendingBaselines.removeAll()
 
             if let deliveryTask {
                 deliveryTask.cancel()
@@ -226,6 +234,12 @@
 
             modificationStates = newFiles.reduce(into: [:]) { states, entry in
                 states[entry.key] = modificationStates[entry.key]?.latest(with: entry.value) ?? entry.value
+            }
+
+            // A caller already holding a file's current dates has seen its change.
+            pendingBaselines = pendingBaselines.filter { url, _ in
+                guard let given = newFiles[url], let current = modificationStates[url] else { return false }
+                return given.change(to: current) != nil
             }
 
             directoryIndex = Self.buildDirectoryIndex(from: Set(newFiles.keys))
